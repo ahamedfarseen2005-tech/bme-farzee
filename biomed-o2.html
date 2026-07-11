@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biomedical O2 Tracking System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .hidden-field { display: none; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+
+    <!-- Navigation -->
+    <nav class="bg-blue-800 text-white p-4 shadow-lg no-print">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold"><i class="fas fa-microscope mr-2"></i>Biomedical Engineering Dept.</h1>
+            <div class="flex items-center space-x-4">
+                <span class="text-sm border-r pr-4">Logged in: <strong id="currentUser">John Doe (Admin)</strong></span>
+                <button class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto py-8 px-4 flex flex-col lg:flex-row gap-8">
+        
+        <!-- Manual Entry Form -->
+        <div class="lg:w-1/2 bg-white p-6 rounded-xl shadow-md border border-gray-200">
+            <h2 class="text-2xl font-semibold mb-6 text-gray-800 border-b pb-2">O₂ Usage Manual Entry</h2>
+            
+            <form id="o2Form" class="space-y-4">
+                <!-- Dept Dropdown -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Department Name *</label>
+                    <select id="deptName" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">-- Select Department --</option>
+                        <option>ICU</option>
+                        <option>MICU</option>
+                        <option>HICU</option>
+                        <option>SICU</option>
+                        <option>A-Block</option>
+                        <option>B-Block</option>
+                        <option>Emergency</option>
+                        <option>Operation Theatre</option>
+                    </select>
+                </div>
+
+                <!-- Date & Time -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Date</label>
+                        <input type="date" id="entryDate" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Time</label>
+                        <input type="time" id="entryTime" readonly class="mt-1 block w-full p-2 bg-gray-100 border border-gray-300 rounded-md shadow-sm">
+                    </div>
+                </div>
+
+                <!-- O2 Used Radio -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">O₂ Used?</label>
+                    <div class="flex space-x-4">
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="o2Used" value="Yes" onclick="toggleO2Field(true)" class="form-radio text-blue-600">
+                            <span class="ml-2">Yes</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="o2Used" value="No" onclick="toggleO2Field(false)" checked class="form-radio text-blue-600">
+                            <span class="ml-2">No</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Amount (Conditional) -->
+                <div id="amountContainer" class="hidden-field bg-blue-50 p-4 rounded-md border border-blue-100">
+                    <label class="block text-sm font-medium text-gray-700">Amount of O₂ Used (Litres) *</label>
+                    <input type="number" id="o2Amount" placeholder="Enter numeric value" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                </div>
+
+                <!-- Bed & Room -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Bed Number (Optional)</label>
+                        <input type="text" id="bedNo" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Room Number (Optional)</label>
+                        <input type="text" id="roomNo" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+                    </div>
+                </div>
+
+                <!-- Remarks -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Remarks</label>
+                    <textarea id="remarks" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+                </div>
+
+                <!-- Recorded By -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Recorded By</label>
+                    <input type="text" id="recordedBy" readonly value="John Doe" class="mt-1 block w-full p-2 bg-gray-100 border border-gray-300 rounded-md shadow-sm">
+                </div>
+
+                <!-- Buttons -->
+                <div class="flex flex-wrap gap-2 pt-4 border-t">
+                    <button type="button" onclick="saveDraft()" class="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600">Save Draft</button>
+                    <button type="button" onclick="submitRecord()" class="bg-green-600 text-white px-6 py-2 rounded font-bold hover:bg-green-700">Submit</button>
+                    <button type="reset" onclick="toggleO2Field(false)" class="bg-white border border-gray-300 px-4 py-2 rounded hover:bg-gray-50">Reset</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Submitted Records / Preview -->
+        <div class="lg:w-1/2">
+            <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold">Recent Submissions</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="exportData('csv')" class="text-sm bg-blue-100 text-blue-700 px-2 py-1 rounded">Excel/CSV</button>
+                        <button onclick="window.print()" class="text-sm bg-gray-100 text-gray-700 px-2 py-1 rounded">Print</button>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="p-2 border">Report ID</th>
+                                <th class="p-2 border">Dept</th>
+                                <th class="p-2 border">O₂ Used</th>
+                                <th class="p-2 border">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recordsTable">
+                            <!-- Rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Sharing Section (Contextual) -->
+            <div id="shareSection" class="hidden-field bg-white p-6 rounded-xl shadow-md border-2 border-green-500 animate-pulse">
+                <h3 class="text-lg font-bold text-green-700 mb-2"><i class="fas fa-check-circle"></i> Report Generated Successfully!</h3>
+                <p class="text-sm text-gray-600 mb-4">Report ID: <span id="lastReportId" class="font-mono font-bold"></span></p>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <button onclick="generatePDF()" class="flex flex-col items-center p-2 bg-red-50 text-red-700 border border-red-200 rounded hover:bg-red-100">
+                        <i class="fas fa-file-pdf mb-1"></i> PDF
+                    </button>
+                    <button onclick="shareWhatsApp()" class="flex flex-col items-center p-2 bg-green-50 text-green-700 border border-green-200 rounded hover:bg-green-100">
+                        <i class="fab fa-whatsapp mb-1"></i> WhatsApp
+                    </button>
+                    <button onclick="shareEmail()" class="flex flex-col items-center p-2 bg-blue-50 text-blue-700 border border-blue-200 rounded hover:bg-blue-100">
+                        <i class="fas fa-envelope mb-1"></i> Email
+                    </button>
+                    <button onclick="alert('SMS Sent to Administrator')" class="flex flex-col items-center p-2 bg-gray-50 text-gray-700 border border-gray-200 rounded hover:bg-gray-100">
+                        <i class="fas fa-sms mb-1"></i> SMS
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set Default Date and Time
+        const dateInput = document.getElementById('entryDate');
+        const timeInput = document.getElementById('entryTime');
+        const today = new Date();
+        dateInput.value = today.toISOString().split('T')[0];
+        timeInput.value = today.getHours().toString().padStart(2, '0') + ":" + today.getMinutes().toString().padStart(2, '0');
+
+        let submissions = [];
+
+        function toggleO2Field(show) {
+            const container = document.getElementById('amountContainer');
+            if(show) {
+                container.classList.remove('hidden-field');
+                document.getElementById('o2Amount').setAttribute('required', 'true');
+            } else {
+                container.classList.add('hidden-field');
+                document.getElementById('o2Amount').removeAttribute('required');
+                document.getElementById('o2Amount').value = '';
+            }
+        }
+
+        function saveDraft() {
+            alert("Draft saved to browser storage. You can complete it later.");
+        }
+
+        function submitRecord() {
+            const dept = document.getElementById('deptName').value;
+            const isUsed = document.querySelector('input[name="o2Used"]:checked').value;
+            const amount = document.getElementById('o2Amount').value;
+
+            if(!dept) { alert("Please select a department"); return; }
+            if(isUsed === 'Yes' && !amount) { alert("Please enter amount in Litres"); return; }
+
+            const reportId = "BME-" + Math.floor(10000 + Math.random() * 90000);
+            
+            const newRecord = {
+                id: reportId,
+                dept: dept,
+                date: dateInput.value,
+                isUsed: isUsed,
+                amount: amount || 0,
+                recordedBy: document.getElementById('recordedBy').value
+            };
+
+            submissions.unshift(newRecord);
+            updateTable();
+            
+            // Show Share UI
+            document.getElementById('lastReportId').innerText = reportId;
+            document.getElementById('shareSection').classList.remove('hidden-field');
+            
+            // Scroll to share section
+            document.getElementById('shareSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('recordsTable');
+            tbody.innerHTML = '';
+            submissions.forEach(rec => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-2 border font-mono text-xs font-bold">${rec.id}</td>
+                        <td class="p-2 border">${rec.dept}</td>
+                        <td class="p-2 border">${rec.isUsed === 'Yes' ? rec.amount + ' L' : 'No'}</td>
+                        <td class="p-2 border">
+                            <button class="text-blue-600 mr-2" onclick="alert('Editing ${rec.id}')"><i class="fas fa-edit"></i></button>
+                            <button class="text-red-600" onclick="deleteRecord('${rec.id}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function deleteRecord(id) {
+            if(confirm("Confirm deletion of record " + id + "?")) {
+                submissions = submissions.filter(r => r.id !== id);
+                updateTable();
+            }
+        }
+
+        // PDF Generation Simulation
+        function generatePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const id = document.getElementById('lastReportId').innerText;
+            const dept = document.getElementById('deptName').value;
+            
+            doc.setFontSize(20);
+            doc.text("Oxygen Usage Report", 20, 20);
+            doc.setFontSize(12);
+            doc.text(`Report ID: ${id}`, 20, 30);
+            doc.text(`Department: ${dept}`, 20, 40);
+            doc.text(`Date: ${dateInput.value}`, 20, 50);
+            doc.text(`O2 Consumed: ${document.getElementById('o2Amount').value || '0'} Litres`, 20, 60);
+            doc.text(`Recorded By: ${document.getElementById('recordedBy').value}`, 20, 70);
+            
+            doc.save(`O2_Report_${id}.pdf`);
+        }
+
+        // Sharing Simulations
+        function shareWhatsApp() {
+            const id = document.getElementById('lastReportId').innerText;
+            const text = encodeURIComponent(`Biomedical O2 Report Summary\nID: ${id}\nDept: ${document.getElementById('deptName').value}\nStatus: Submitted`);
+            window.open(`https://wa.me/?text=${text}`, '_blank');
+        }
+
+        function shareEmail() {
+            const id = document.getElementById('lastReportId').innerText;
+            const subject = encodeURIComponent(`O2 Usage Report - ${id}`);
+            const body = encodeURIComponent(`Dear Administrator,\n\nThe O2 usage for ${document.getElementById('deptName').value} has been recorded.`);
+            window.location.href = `mailto:admin@hospital.com?subject=${subject}&body=${body}`;
+        }
+        
+        function exportData(type) {
+            alert(`Generating ${type.toUpperCase()} export for all ${submissions.length} records...`);
+        }
+    </script>
+</body>
+</html>
